@@ -81,7 +81,6 @@ void st25r3916InitInterrupts( void )
     st25r3916interrupt.prevCallback = NULL;
 #if CONFIG_EVENTS
     k_event_init(&st25r3916interrupt.status);
-    k_event_set(&st25r3916interrupt.status, ST25R3916_IRQ_MASK_NONE);
 #else
     st25r3916interrupt.status       = ST25R3916_IRQ_MASK_NONE;
 #endif
@@ -135,7 +134,7 @@ void st25r3916CheckForReceivedInterrupts( void )
    
    /* Send an IRQ event to LED handling */
 #if CONFIG_EVENTS
-   st25r3916ledEvtIrq( k_event_wait(&st25r3916interrupt.status, 0xFFFFFFFFu, false, K_NO_WAIT) );
+   st25r3916ledEvtIrq( k_event_test(&st25r3916interrupt.status, ST25R3916_IRQ_MASK_ALL) );
 #else
    st25r3916ledEvtIrq( st25r3916interrupt.status );
 #endif
@@ -171,15 +170,13 @@ void st25r3916ModifyInterrupts(uint32_t clr_mask, uint32_t set_mask)
 /*******************************************************************************/
 uint32_t st25r3916WaitForInterruptsTimed( uint32_t mask, uint16_t tmo )
 {
-    uint32_t tmrDelay;
     uint32_t status;
     
     /* Run until specific interrupt has happen or the timer has expired */
 #if CONFIG_EVENTS
-    status = k_event_wait(&st25r3916interrupt.status, mask, true, K_MSEC(tmo));
-    // status = status & mask; // Above versus wait on all and check
+    status = k_event_wait_safe(&st25r3916interrupt.status, mask, false, (tmo == 0U) ? K_FOREVER : K_MSEC(tmo));
 #else
-
+    uint32_t tmrDelay;
     tmrDelay = platformTimerCreate( tmo );
 
     do 
@@ -207,7 +204,7 @@ uint32_t st25r3916GetInterrupt( uint32_t mask )
     uint32_t irqs;
 
 #if CONFIG_EVENTS
-    irqs = k_event_wait(&st25r3916interrupt.status, mask, true, K_NO_WAIT);
+    irqs = k_event_wait_safe(&st25r3916interrupt.status, mask, false, K_NO_WAIT);
 #else
     irqs = (st25r3916interrupt.status & mask);
     if(irqs != ST25R3916_IRQ_MASK_NONE)
