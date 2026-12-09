@@ -40,7 +40,11 @@ typedef struct
 {
     void      (*prevCallback)(void); /*!< call back function for ST25R3916 interrupt          */
     void      (*callback)(void);     /*!< call back function for ST25R3916 interrupt          */
+#if CONFIG_EVENTS
+    struct k_event status;
+#else
     uint32_t  status;                /*!< latest interrupt status                             */
+#endif
     uint32_t  mask;                  /*!< Interrupt mask. Negative mask = ST25R3916 mask regs */
 } st25r3916Interrupt;
 
@@ -75,7 +79,11 @@ void st25r3916InitInterrupts( void )
     
     st25r3916interrupt.callback     = NULL;
     st25r3916interrupt.prevCallback = NULL;
+#if CONFIG_EVENTS
+    k_event_init((struct k_event *)&st25r3916interrupt.status);
+#else
     st25r3916interrupt.status       = ST25R3916_IRQ_MASK_NONE;
+#endif
     st25r3916interrupt.mask         = ST25R3916_IRQ_MASK_NONE;
 }
 
@@ -117,11 +125,19 @@ void st25r3916CheckForReceivedInterrupts( void )
    
    /* Forward all interrupts, even masked ones to application */
    platformProtectST25RIrqStatus();
+#if CONFIG_EVENTS
+   k_event_post((struct k_event *)&st25r3916interrupt.status, irqStatus);
+#else
    st25r3916interrupt.status |= irqStatus;
+#endif
    platformUnprotectST25RIrqStatus();
    
    /* Send an IRQ event to LED handling */
+#if CONFIG_EVENTS
+   st25r3916ledEvtIrq( k_event_test((struct k_event *)&st25r3916interrupt.status, ST25R3916_IRQ_MASK_ALL) );
+#else
    st25r3916ledEvtIrq( st25r3916interrupt.status );
+#endif
 }
 
 
@@ -154,12 +170,15 @@ void st25r3916ModifyInterrupts(uint32_t clr_mask, uint32_t set_mask)
 /*******************************************************************************/
 uint32_t st25r3916WaitForInterruptsTimed( uint32_t mask, uint16_t tmo )
 {
-    uint32_t tmrDelay;
     uint32_t status;
     
-    tmrDelay = platformTimerCreate( tmo );
-    
     /* Run until specific interrupt has happen or the timer has expired */
+#if CONFIG_EVENTS
+    status = k_event_wait_safe((struct k_event *)&st25r3916interrupt.status, mask, false, (tmo == 0U) ? K_FOREVER : K_MSEC(tmo));
+#else
+    uint32_t tmrDelay;
+    tmrDelay = platformTimerCreate( tmo );
+
     do 
     {
         status = (st25r3916interrupt.status & mask);
@@ -172,6 +191,8 @@ uint32_t st25r3916WaitForInterruptsTimed( uint32_t mask, uint16_t tmo )
     platformProtectST25RIrqStatus();
     st25r3916interrupt.status &= ~status;
     platformUnprotectST25RIrqStatus();
+
+#endif
     
     return status;
 }
@@ -182,6 +203,9 @@ uint32_t st25r3916GetInterrupt( uint32_t mask )
 {
     uint32_t irqs;
 
+#if CONFIG_EVENTS
+    irqs = k_event_wait_safe((struct k_event *)&st25r3916interrupt.status, mask, false, K_NO_WAIT);
+#else
     irqs = (st25r3916interrupt.status & mask);
     if(irqs != ST25R3916_IRQ_MASK_NONE)
     {
@@ -189,6 +213,7 @@ uint32_t st25r3916GetInterrupt( uint32_t mask )
         st25r3916interrupt.status &= ~irqs;
         platformUnprotectST25RIrqStatus();
     }
+#endif
 
     return irqs;
 }
@@ -223,7 +248,11 @@ void st25r3916ClearInterrupts( void )
     st25r3916ReadMultipleRegisters(ST25R3916_REG_IRQ_MAIN, iregs, ST25R3916_INT_REGS_LEN);
 
     platformProtectST25RIrqStatus();
+#if CONFIG_EVENTS
+    k_event_clear((struct k_event *)&st25r3916interrupt.status, ST25R3916_IRQ_MASK_ALL);
+#else
     st25r3916interrupt.status = ST25R3916_IRQ_MASK_NONE;
+#endif
     platformUnprotectST25RIrqStatus();
     return;
 }
