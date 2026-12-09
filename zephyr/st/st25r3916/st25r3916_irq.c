@@ -134,7 +134,7 @@ void st25r3916CheckForReceivedInterrupts( void )
    
    /* Send an IRQ event to LED handling */
 #if CONFIG_EVENTS
-   st25r3916ledEvtIrq( (struct k_event *)k_event_test(&st25r3916interrupt.status, ST25R3916_IRQ_MASK_ALL) );
+   st25r3916ledEvtIrq( k_event_test((struct k_event *)&st25r3916interrupt.status, ST25R3916_IRQ_MASK_ALL) );
 #else
    st25r3916ledEvtIrq( st25r3916interrupt.status );
 #endif
