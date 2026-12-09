@@ -20,7 +20,7 @@ static void st25r_handle_interrupt(const struct device *dev)
 
 	st25r3916Isr();
 
-	gpio_pin_interrupt_configure_dt(&cfg->int_gpio, GPIO_INT_EDGE_TO_ACTIVE);
+	gpio_pin_interrupt_configure_dt(&cfg->int_gpio, GPIO_INT_LEVEL_ACTIVE);
 }
 
 static void st25r_gpio_callback(const struct device *dev,
@@ -101,7 +101,9 @@ int st25r_init_interrupt(const struct device *dev)
 		       0, NULL, K_PRIO_COOP(CONFIG_ST25R_THREAD_PRIORITY),
 		       0, K_NO_WAIT);
 	
+	#if defined(CONFIG_THREAD_NAME)
 	k_thread_name_set(tid, "st25r_thread");
+	#endif
 #elif defined(CONFIG_ST25R_TRIGGER_GLOBAL_THREAD)
 	st25r->work.handler = st25r_work_cb;
 #endif /* CONFIG_ST25R_TRIGGER_OWN_THREAD */
@@ -121,5 +123,5 @@ int st25r_init_interrupt(const struct device *dev)
 		return -EIO;
 	}
 
-	return gpio_pin_interrupt_configure_dt(&cfg->int_gpio, GPIO_INT_EDGE_TO_ACTIVE);
+	return gpio_pin_interrupt_configure_dt(&cfg->int_gpio, GPIO_INT_LEVEL_ACTIVE);
 }

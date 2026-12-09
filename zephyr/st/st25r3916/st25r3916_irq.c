@@ -105,12 +105,6 @@ void st25r3916Isr( void )
 /*******************************************************************************/
 void st25r3916CheckForReceivedInterrupts( void )
 {
-
-#if CONFIG_THREAD_NAME && 0
-  printk("check for recv IQR - current thread: %s\n", k_thread_name_get(k_current_get()));
-#endif
-
-
     uint8_t  iregs[ST25R3916_INT_REGS_LEN];
     uint32_t irqStatus;
     
@@ -133,8 +127,7 @@ void st25r3916CheckForReceivedInterrupts( void )
    /* Forward all interrupts, even masked ones to application */
    platformProtectST25RIrqStatus();
 #if CONFIG_EVENTS
-   k_event_clear(&st25r3916interrupt.status, 0xFFFFFFFFu);
-   k_event_set(&st25r3916interrupt.status, irqStatus);
+   k_event_post(&st25r3916interrupt.status, irqStatus);
 #else
    st25r3916interrupt.status |= irqStatus;
 #endif
@@ -259,7 +252,7 @@ void st25r3916ClearInterrupts( void )
 
     platformProtectST25RIrqStatus();
 #if CONFIG_EVENTS
-    k_event_set(&st25r3916interrupt.status, ST25R3916_IRQ_MASK_NONE);
+    k_event_clear(&st25r3916interrupt.status, ST25R3916_IRQ_MASK_ALL);
 #else
     st25r3916interrupt.status = ST25R3916_IRQ_MASK_NONE;
 #endif
